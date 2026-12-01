@@ -1,6 +1,5 @@
 package com.mifiel.api.dao;
 
-import java.util.List;
 import org.apache.commons.lang.StringUtils;
 import org.apache.http.HttpEntity;
 import org.apache.http.entity.StringEntity;
@@ -26,13 +25,6 @@ public class Documents extends BaseObjectDAO<Document> {
         final HttpEntity entityResponse = apiClient.get(DOCUMENTS_PATH + "/" + id);
         final String response = MifielUtils.entityToString(entityResponse);
         return (Document) MifielUtils.convertJsonToObject(response, DOCUMENT_CANONICAL_NAME);
-    }
-
-    @Override
-    public List<Document> findAll() throws MifielException {
-        final HttpEntity entityResponse = apiClient.get(DOCUMENTS_PATH);
-        final String response = MifielUtils.entityToString(entityResponse);
-        return (List<Document>) (Object) MifielUtils.convertJsonToObjects(response, DOCUMENT_CANONICAL_NAME);
     }
 
     @Override
@@ -72,7 +64,7 @@ public class Documents extends BaseObjectDAO<Document> {
             StringEntity httpContent;
             httpContent = new StringEntity(json, "UTF-8");
 
-            entityResponse = apiClient.put(DOCUMENTS_PATH + "/" + document.getId(), httpContent);
+            entityResponse = apiClient.patch(DOCUMENTS_PATH + "/" + document.getId(), httpContent);
         }
 
         final String response = MifielUtils.entityToString(entityResponse);

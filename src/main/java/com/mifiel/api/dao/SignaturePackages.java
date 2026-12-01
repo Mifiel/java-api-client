@@ -43,7 +43,6 @@ public class SignaturePackages extends BaseObjectDAO<SignaturePackage> {
         throw new NotImplementedException();
     }
 
-    @Override
     public List<SignaturePackage> findAll() throws MifielException {
         throw new NotImplementedException();
     }
