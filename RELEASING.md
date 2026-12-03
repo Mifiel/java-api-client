@@ -51,7 +51,7 @@ bot:
 
 Pip, Mifiel's release-preparer bot, opens the release PR. This repo has no release-please workflow or config, and no workflow creates tags.
 
-Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag and builds the unsigned jar, `-sources.jar`, `-javadoc.jar`, and pom. `publish` runs in the `release` environment, signs those files with the release key, and uploads one bundle to the [Central Portal Publisher API](https://central.sonatype.org/publish/publish-portal-api/) with `publishingType=USER_MANAGED`. The job waits until the deployment state is `VALIDATED`, prints the deployment id, and stops. A person then clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
+Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag and records the commit SHA. It does not build. `publish` runs in the `release` environment, checks out that commit, runs `mvn -B -Prelease verify`, and uploads one bundle to the [Central Portal Publisher API](https://central.sonatype.org/publish/publish-portal-api/) with `publishingType=USER_MANAGED`. The job waits until the deployment state is `VALIDATED`, prints the deployment id, and stops. A person then clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
 
 The four secrets below are `release` environment secrets. Repository secrets and organization secrets stay empty of these values.
 
@@ -115,11 +115,11 @@ git tag -s vX.Y.Z -m "com.mifiel:mifiel-api-client X.Y.Z" && git push origin vX.
 
 The tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. That version equals the pom `<version>` and `Version.STRING`. The tagged commit is an ancestor of `master`. GitHub must report the tag's `verification.verified` as true.
 
-3. Approve the `release` environment deployment.
+3. Approve the `release` environment deployment. The publish job checks out that commit, imports the release key, runs `mvn -B -Prelease verify`, and uploads the bundle.
 4. Read the deployment id in the publish job log once the state is `VALIDATED`. Open that deployment in the Central Portal and click Publish.
 5. Confirm `com.mifiel:mifiel-api-client:X.Y.Z` on repo1.maven.org.
 
-The bundle layout is `com/mifiel/mifiel-api-client/<version>/`. Each of the jar, `-sources.jar`, `-javadoc.jar`, and pom has a `.asc` signature and `.md5`, `.sha1`, `.sha256`, and `.sha512` checksums. Checksums are not signed, and signatures are not checksummed.
+The bundle layout is `com/mifiel/mifiel-api-client/<version>/`. Maven signs the jar, `-sources.jar`, `-javadoc.jar`, and pom. `mvn verify` does not write checksums, so the bundle step adds `.md5`, `.sha1`, `.sha256`, and `.sha512` for those four files. Checksums are not signed, and signatures are not checksummed. The jar-with-dependencies file is left out of the bundle.
 
 No GitHub Release.
 
@@ -140,4 +140,4 @@ gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <fpr>
 
 ## Build profile
 
-`verify-build` runs `mvn -B -Prelease verify -Dgpg.skip=true`. That runs the tests and writes the unsigned main jar, sources jar, and javadoc jar. The `publish` job signs them with `GPG_SIGNING_KEY` and uploads the bundle with curl. The `release` profile still contains `maven-source-plugin`, `maven-javadoc-plugin`, and `maven-gpg-plugin`. `distributionManagement` still points at `https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/`. The release does not deploy there.
+The publish job runs `mvn -B -Prelease verify`. `maven-gpg-plugin` reads `MAVEN_GPG_PASSPHRASE`, which the workflow sets from `GPG_PASSPHRASE`, and passes that passphrase to GnuPG on stdin with loopback pinentry. A check without the release key is `mvn -B -Prelease verify -Dgpg.skip=true`. The release profile pins `maven-source-plugin` 3.4.0, `maven-javadoc-plugin` 3.12.0, and `maven-gpg-plugin` 3.2.8. The main build pins `maven-compiler-plugin` 3.6.1, `maven-resources-plugin` 2.6, `maven-surefire-plugin` 2.12.4, `maven-jar-plugin` 2.4, and `maven-assembly-plugin` 3.8.0. `distributionManagement` still points at `https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/`. The release does not deploy there.
