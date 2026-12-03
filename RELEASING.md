@@ -63,7 +63,7 @@ mvn -B -Prelease verify
 mvn -B -Prelease deploy
 ```
 
-`mvn -B -Prelease verify` builds the source and javadoc jars. GPG signing is `maven-gpg-plugin` bound to the verify phase in the `release` profile. `central-publishing-maven-plugin` uploads on `deploy`. `autoPublish` is false, so the upload does not release the files.
+`mvn -B -Prelease verify` builds the source and javadoc jars. GPG signing is `maven-gpg-plugin` bound to the verify phase in the `release` profile. `central-publishing-maven-plugin` is in that same profile and uploads on `mvn -B -Prelease deploy`. A plain `mvn deploy` does not load it. `autoPublish` is false, so the upload does not release the files.
 
 5. Open the deployment in the [Central Portal](https://central.sonatype.com) and click Publish.
 6. Confirm `com.mifiel:mifiel-api-client:X.Y.Z` on repo1.maven.org.
@@ -74,6 +74,6 @@ Never delete or move a pushed tag.
 
 ## Secrets and 2FA
 
-- No Central Portal token anywhere in GitHub: not in repository, organization, or environment secrets. The token lives only on Genaro's machine. It expires and has to be rotated.
+- No Central Portal token anywhere in GitHub: not in repository, organization, or environment secrets. On Genaro's machine the token goes in the user-level `~/.m2/settings.xml`, under server id `central` (the same id as `publishingServerId`). That `settings.xml` must never be committed. The token expires and has to be rotated.
 - The GPG private key should live on hardware and is not stored in GitHub. Publish the public key to a keyserver Central accepts (`keyserver.ubuntu.com`, `keys.openpgp.org`, or `pgp.mit.edu`). Central verifies signatures from those servers: https://central.sonatype.org/publish/requirements/gpg/
 - `secrets` in this document is empty.
