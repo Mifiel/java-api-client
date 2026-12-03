@@ -28,12 +28,21 @@ release_tool:
   commands:
     prepare: []
     verify:
-      - ["mvn", "-B", "-Prelease", "verify"]
+      - ["mvn", "-B", "-Prelease", "verify", "-Dgpg.skip=true"]
 publish:
-  mode: local-2fa
+  mode: ci-central-portal
+  workflow: .github/workflows/publish.yml
   trigger: tag
   environment: release
-secrets: []
+secrets:
+  - name: CENTRAL_TOKEN_USER
+    environment: release
+  - name: CENTRAL_TOKEN_PASS
+    environment: release
+  - name: GPG_SIGNING_KEY
+    environment: release
+  - name: GPG_PASSPHRASE
+    environment: release
 bot:
   registry_credentials: none
 ---
@@ -42,38 +51,93 @@ bot:
 
 Pip, Mifiel's release-preparer bot, opens the release PR. This repo has no release-please workflow or config, and no workflow creates tags.
 
-Maven Central has no OIDC trusted publishing. Publish mode is `local-2fa`: Genaro publishes from his machine. Nothing in GitHub holds a Central Portal token or a GPG key.
+Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag and builds the unsigned jar, `-sources.jar`, `-javadoc.jar`, and pom. `publish` runs in the `release` environment, signs those files with the release key, and uploads one bundle to the [Central Portal Publisher API](https://central.sonatype.org/publish/publish-portal-api/) with `publishingType=USER_MANAGED`. The job waits until the deployment state is `VALIDATED`, prints the deployment id, and stops. A person then clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
 
-The `release` environment gates only `.github/workflows/verify-release.yml`. That workflow checks the tag and runs `mvn -B verify`. It does not publish.
+The four secrets below are `release` environment secrets. Repository secrets and organization secrets stay empty of these values.
+
+## One-time setup
+
+### Release environment
+
+Create the `release` environment:
+
+- Required reviewers: `genaromadrid` and at least one other person.
+- Prevent self-review: on.
+- Deployment branches and tags: selected tags, pattern `v*.*.*`.
+- Admin bypass: off.
+
+### Central Portal user token
+
+On the Central Portal account page, generate a user token. Store the username in `CENTRAL_TOKEN_USER` and the password in `CENTRAL_TOKEN_PASS`. The workflow builds `Authorization: Bearer` from the base64 of `username:password` inside the shell and sends that header on stdin. The token expires. Rotate both secrets when it does.
+
+### Release signing key
+
+Create a standalone release key. Replace `<EMAIL>` with the mailbox for this key before running the command. GnuPG asks for a passphrase. That passphrase is `GPG_PASSPHRASE`.
+
+```sh
+gpg --quick-gen-key "Mifiel Release Signing <EMAIL>" ed25519 sign 2y
+```
+
+Publish the public key. Central verifies artifact signatures against public keyservers (`keyserver.ubuntu.com`, `keys.openpgp.org`, and `pgp.mit.edu`): https://central.sonatype.org/publish/requirements/gpg/
+
+```sh
+gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <fpr>
+```
+
+Export the armored secret key. Paste the whole block, including the BEGIN and END lines, into the `GPG_SIGNING_KEY` environment secret.
+
+```sh
+gpg --armor --export-secret-keys <fpr>
+```
+
+Generate a revocation certificate and keep `revoke.asc` offline. It stays off the repository and off GitHub.
+
+```sh
+gpg --output revoke.asc --generate-revocation <fpr>
+```
+
+`gpg --gen-revoke <fpr>` writes the same certificate.
+
+After the export, delete the secret key from the local keyring. GnuPG asks for confirmation. The public key remains, so it can be sent to the keyserver again.
+
+```sh
+gpg --delete-secret-keys <fpr>
+```
 
 ## Steps
 
 1. Squash-merge the release PR. It updates `pom.xml` (`project.version`), `src/main/java/com/mifiel/api/Version.java` (`Version.STRING`), `CHANGELOG.md`, and the README installation snippets.
-2. On the merge commit, a human signs and pushes the tag:
+2. On the merge commit, sign and push an annotated tag. Sign it with a key GitHub already verifies for the tagger. The Maven files are signed later by the release key.
 
 ```sh
 git tag -s vX.Y.Z -m "com.mifiel:mifiel-api-client X.Y.Z" && git push origin vX.Y.Z
 ```
 
-3. Approve the `release` environment deployment so the tag verify workflow can run.
-4. On Genaro's machine, from that same commit, build and sign, then upload:
+The tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. That version equals the pom `<version>` and `Version.STRING`. The tagged commit is an ancestor of `master`. GitHub must report the tag's `verification.verified` as true.
 
-```sh
-mvn -B -Prelease verify
-mvn -B -Prelease deploy
-```
+3. Approve the `release` environment deployment.
+4. Read the deployment id in the publish job log once the state is `VALIDATED`. Open that deployment in the Central Portal and click Publish.
+5. Confirm `com.mifiel:mifiel-api-client:X.Y.Z` on repo1.maven.org.
 
-`mvn -B -Prelease verify` builds the source and javadoc jars. GPG signing is `maven-gpg-plugin` bound to the verify phase in the `release` profile. `central-publishing-maven-plugin` is in that same profile and uploads on `mvn -B -Prelease deploy`. A plain `mvn deploy` does not load it. `autoPublish` is false, so the upload does not release the files.
-
-5. Open the deployment in the [Central Portal](https://central.sonatype.com) and click Publish.
-6. Confirm `com.mifiel:mifiel-api-client:X.Y.Z` on repo1.maven.org.
+The bundle layout is `com/mifiel/mifiel-api-client/<version>/`. Each of the jar, `-sources.jar`, `-javadoc.jar`, and pom has a `.asc` signature and `.md5`, `.sha1`, `.sha256`, and `.sha512` checksums. Checksums are not signed, and signatures are not checksummed.
 
 No GitHub Release.
 
 Never delete or move a pushed tag.
 
-## Secrets and 2FA
+If the upload job fails, look up the deployment in the Portal before re-running it. A retry uploads a new bundle.
 
-- No Central Portal token anywhere in GitHub: not in repository, organization, or environment secrets. On Genaro's machine the token goes in the user-level `~/.m2/settings.xml`, under server id `central` (the same id as `publishingServerId`). That `settings.xml` must never be committed. The token expires and has to be rotated.
-- The GPG private key should live on hardware and is not stored in GitHub. Publish the public key to a keyserver Central accepts (`keyserver.ubuntu.com`, `keys.openpgp.org`, or `pgp.mit.edu`). Central verifies signatures from those servers: https://central.sonatype.org/publish/requirements/gpg/
-- `secrets` in this document is empty.
+## Rotation and revocation
+
+The release key is valid for two years. Before it expires, generate a new key with the same `gpg --quick-gen-key` command, publish the new public key to `hkps://keyserver.ubuntu.com`, and update `GPG_SIGNING_KEY` and `GPG_PASSPHRASE`. Ship one release signed by the new key. Then let the old key expire, or revoke it.
+
+To revoke a key, import the offline revocation certificate, send the updated public key to the keyserver, and rotate `GPG_SIGNING_KEY` and `GPG_PASSPHRASE` to a new key:
+
+```sh
+gpg --import revoke.asc
+gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <fpr>
+```
+
+## Build profile
+
+`verify-build` runs `mvn -B -Prelease verify -Dgpg.skip=true`. That runs the tests and writes the unsigned main jar, sources jar, and javadoc jar. The `publish` job signs them with `GPG_SIGNING_KEY` and uploads the bundle with curl. The `release` profile still contains `maven-source-plugin`, `maven-javadoc-plugin`, and `maven-gpg-plugin`. `distributionManagement` still points at `https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/`. The release does not deploy there.
