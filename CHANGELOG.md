@@ -6,7 +6,6 @@
 ### Bug Fixes
 
 * PATCH document updates and drop listing ([#26](https://github.com/Mifiel/java-api-client/issues/26)) ([97d2bdc](https://github.com/Mifiel/java-api-client/commit/97d2bdc5f8afce4d9c89c8c9f193c9a63fbba4b8))
-* update documents with PATCH ([97d2bdc](https://github.com/Mifiel/java-api-client/commit/97d2bdc5f8afce4d9c89c8c9f193c9a63fbba4b8))
 
 
 ### Documentation
