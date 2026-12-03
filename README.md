@@ -21,14 +21,14 @@ Requires Java 8 or later. The client is published on Maven Central as [com.mifie
 <dependency>
   <groupId>com.mifiel</groupId>
   <artifactId>mifiel-api-client</artifactId>
-  <version>2.1.0</version><!-- x-release-please-version -->
+  <version>2.1.1</version><!-- x-release-please-version -->
 </dependency>
 ```
 
 ### Gradle
 
 ```groovy
-implementation 'com.mifiel:mifiel-api-client:2.1.0' // x-release-please-version
+implementation 'com.mifiel:mifiel-api-client:2.1.1' // x-release-please-version
 ```
 
 ## Setup
