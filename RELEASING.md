@@ -51,7 +51,7 @@ bot:
 
 Pip, Mifiel's release-preparer bot, opens the release PR. This repo has no release-please workflow or config, and no workflow creates tags.
 
-Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag and records the commit SHA. It does not build. `publish` runs in the `release` environment, checks out that commit, runs `mvn -B -Prelease verify`, and uploads one bundle to the [Central Portal Publisher API](https://central.sonatype.org/publish/publish-portal-api/) with `publishingType=USER_MANAGED`. The job waits until the deployment state is `VALIDATED`, prints the deployment id, and stops. A person then clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
+Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag name, the pom version, `Version.STRING`, and that the commit is on `master`. It does not check the tag signature. The repository tag protection rejects an unsigned tag push. `publish` runs in the `release` environment, checks out that commit, and runs `mvn -B -Prelease deploy`. `central-publishing-maven-plugin` uploads the bundle and waits until the deployment is `VALIDATED`. `autoPublish` is false, so a person still clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
 
 The four secrets below are `release` environment secrets. Repository secrets and organization secrets stay empty of these values.
 
@@ -68,7 +68,7 @@ Create the `release` environment:
 
 ### Central Portal user token
 
-On the Central Portal account page, generate a user token. Store the username in `CENTRAL_TOKEN_USER` and the password in `CENTRAL_TOKEN_PASS`. The workflow builds `Authorization: Bearer` from the base64 of `username:password` inside the shell and sends that header on stdin. The token expires. Rotate both secrets when it does.
+On the Central Portal account page, generate a user token. Store the username in `CENTRAL_TOKEN_USER` and the password in `CENTRAL_TOKEN_PASS`. `setup-java` writes a Maven `settings.xml` server `central` whose username and password are `${env.CENTRAL_TOKEN_USER}` and `${env.CENTRAL_TOKEN_PASS}`. The token expires. Rotate both secrets when it does.
 
 ### Release signing key
 
@@ -107,19 +107,19 @@ gpg --delete-secret-keys <fpr>
 ## Steps
 
 1. Squash-merge the release PR. It updates `pom.xml` (`project.version`), `src/main/java/com/mifiel/api/Version.java` (`Version.STRING`), `CHANGELOG.md`, and the README installation snippets.
-2. On the merge commit, sign and push an annotated tag. Sign it with a key GitHub already verifies for the tagger. The Maven files are signed later by the release key.
+2. On the merge commit, sign and push an annotated tag. Repository tag protection is what rejects an unsigned tag. The workflow does not look the signature up.
 
 ```sh
 git tag -s vX.Y.Z -m "com.mifiel:mifiel-api-client X.Y.Z" && git push origin vX.Y.Z
 ```
 
-The tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. That version equals the pom `<version>` and `Version.STRING`. The tagged commit is an ancestor of `master`. GitHub must report the tag's `verification.verified` as true.
+The tag matches `^v[0-9]+\.[0-9]+\.[0-9]+$`. That version equals the pom `<version>` and `Version.STRING`. The tagged commit is an ancestor of `master`.
 
-3. Approve the `release` environment deployment. The publish job checks out that commit, imports the release key, runs `mvn -B -Prelease verify`, and uploads the bundle.
-4. Read the deployment id in the publish job log once the state is `VALIDATED`. Open that deployment in the Central Portal and click Publish.
+3. Approve the `release` environment deployment. The publish job checks out that commit, imports the release key, and runs `mvn -B -Prelease deploy`.
+4. When the Maven log shows the deployment is `VALIDATED`, open it in the Central Portal and click Publish.
 5. Confirm `com.mifiel:mifiel-api-client:X.Y.Z` on repo1.maven.org.
 
-The bundle layout is `com/mifiel/mifiel-api-client/<version>/`. Maven signs the jar, `-sources.jar`, `-javadoc.jar`, and pom. `mvn verify` does not write checksums, so the bundle step adds `.md5`, `.sha1`, `.sha256`, and `.sha512` for those four files. Checksums are not signed, and signatures are not checksummed. The jar-with-dependencies file is left out of the bundle.
+`central-publishing-maven-plugin` builds the `com/mifiel/mifiel-api-client/<version>/` bundle, writes the checksums, uploads it, and polls until `VALIDATED`.
 
 No GitHub Release.
 
@@ -140,4 +140,4 @@ gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <fpr>
 
 ## Build profile
 
-The publish job runs `mvn -B -Prelease verify`. `maven-gpg-plugin` reads `MAVEN_GPG_PASSPHRASE`, which the workflow sets from `GPG_PASSPHRASE`, and passes that passphrase to GnuPG on stdin with loopback pinentry. A check without the release key is `mvn -B -Prelease verify -Dgpg.skip=true`. The release profile pins `maven-source-plugin` 3.4.0, `maven-javadoc-plugin` 3.12.0, and `maven-gpg-plugin` 3.2.8. The main build pins `maven-compiler-plugin` 3.6.1, `maven-resources-plugin` 2.6, `maven-surefire-plugin` 2.12.4, `maven-jar-plugin` 2.4, and `maven-assembly-plugin` 3.8.0. `distributionManagement` still points at `https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/`. The release does not deploy there.
+The publish job runs `mvn -B -Prelease deploy`. `setup-java` imports `GPG_SIGNING_KEY` into an isolated GnuPG home, exports `GNUPGHOME`, and its post step deletes that home. `maven-gpg-plugin` 3.2.8 reads `MAVEN_GPG_PASSPHRASE` (set from `GPG_PASSPHRASE`) and uses loopback pinentry. `central-publishing-maven-plugin` 0.12.0 has `publishingServerId` `central`, `autoPublish` false, and `waitUntil` `validated`. A check without the release key is `mvn -B -Prelease verify -Dgpg.skip=true`. The release profile also pins `maven-source-plugin` 3.4.0 and `maven-javadoc-plugin` 3.12.0. The main build pins `maven-compiler-plugin` 3.6.1, `maven-resources-plugin` 2.6, `maven-surefire-plugin` 2.12.4, `maven-jar-plugin` 2.4, and `maven-assembly-plugin` 3.8.0. `distributionManagement` still points at `https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/`. The Central plugin publishes the bundle. The release does not deploy to that legacy URL.
