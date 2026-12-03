@@ -51,7 +51,7 @@ bot:
 
 Pip, Mifiel's release-preparer bot, opens the release PR. This repo has no release-please workflow or config, and no workflow creates tags.
 
-Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag name, the pom version, `Version.STRING`, and that the commit is on `master`. It does not check the tag signature. The repository tag protection rejects an unsigned tag push. `publish` runs in the `release` environment, checks out that commit, and runs `mvn -B -Prelease deploy`. `central-publishing-maven-plugin` uploads the bundle and waits until the deployment is `VALIDATED`. `autoPublish` is false, so a person still clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
+Publish mode is `ci-central-portal`. `.github/workflows/publish.yml` runs only on a `vX.Y.Z` tag. `verify-build` checks the tag name, the pom version, `Version.STRING`, and that the commit is on `master`. The org tag ruleset restricts who can create, move, or delete `v*` tags. It does not verify tag signatures, and the publish workflow does not check them. Signing release tags with `git tag -s` is a process step. `publish` runs in the `release` environment, checks out that commit, and runs `mvn -B -Prelease deploy`. `central-publishing-maven-plugin` uploads the bundle and waits until the deployment is `VALIDATED`. `autoPublish` is false, so a person still clicks Publish in the [Central Portal](https://central.sonatype.com). That click is the second gate.
 
 The four secrets below are `release` environment secrets. Repository secrets and organization secrets stay empty of these values.
 
@@ -107,7 +107,7 @@ gpg --delete-secret-keys <fpr>
 ## Steps
 
 1. Squash-merge the release PR. It updates `pom.xml` (`project.version`), `src/main/java/com/mifiel/api/Version.java` (`Version.STRING`), `CHANGELOG.md`, and the README installation snippets.
-2. On the merge commit, sign and push an annotated tag. Repository tag protection is what rejects an unsigned tag. The workflow does not look the signature up.
+2. On the merge commit, sign and push an annotated tag. Signing with `git tag -s` is a process step.
 
 ```sh
 git tag -s vX.Y.Z -m "com.mifiel:mifiel-api-client X.Y.Z" && git push origin vX.Y.Z
