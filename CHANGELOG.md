@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.0 - 2026-10-11
+
+- Add account-level webhook subscriptions, including queued or instant triggering.
+- Slim the README to installation and client setup. The API reference stays at docs.mifiel.com.
+
 ## v2.0.0 - 2026-08-21
 
 ### Breaking changes
