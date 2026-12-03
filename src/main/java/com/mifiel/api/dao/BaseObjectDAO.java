@@ -1,7 +1,5 @@
 package com.mifiel.api.dao;
 
-import java.util.List;
-
 import com.mifiel.api.ApiClient;
 import com.mifiel.api.exception.MifielException;
 
@@ -22,8 +20,6 @@ public abstract class BaseObjectDAO<T> {
     }
 
     public abstract T find(String id) throws MifielException;
-
-    public abstract List<T> findAll() throws MifielException;
 
     public abstract T save(T object) throws MifielException;
 

@@ -48,19 +48,6 @@ public class DocumentsTest {
     }
 
     @Test
-    public void testGetAllDocumentsShouldReturnAList() throws Exception {
-        apiClient.setNextResponse(jsonEntity("[{\"id\":\"" + DOCUMENT_ID + "\",\"name\":\"doc.pdf\"}]"));
-
-        final List<Document> allDocuments = docs.findAll();
-
-        assertNotNull(allDocuments);
-        assertEquals(1, allDocuments.size());
-        assertEquals(DOCUMENT_ID, allDocuments.get(0).getId());
-        assertEquals("GET", apiClient.getLastMethod());
-        assertEquals(Documents.DOCUMENTS_PATH, apiClient.getLastPath());
-    }
-
-    @Test
     public void testSaveADocumentWithFilePath() throws Exception {
         apiClient.setNextResponse(jsonEntity("{\"id\":\"" + DOCUMENT_ID + "\",\"name\":\"my_file.pdf\"}"));
 

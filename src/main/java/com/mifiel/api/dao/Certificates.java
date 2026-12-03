@@ -29,7 +29,6 @@ public class Certificates extends BaseObjectDAO<Certificate> {
         return (Certificate) MifielUtils.convertJsonToObject(response, CERTIFICATE_CANONICAL_NAME);
     }
 
-    @Override
     public List<Certificate> findAll() throws MifielException {
         final HttpEntity entityResponse = apiClient.get(CERTIFICATES_PATH);
         final String response = MifielUtils.entityToString(entityResponse);

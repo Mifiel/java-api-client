@@ -34,7 +34,6 @@ public class Webhooks extends BaseObjectDAO<Webhook> {
         return (Webhook) MifielUtils.convertJsonToObject(response, WEBHOOK_CANONICAL_NAME);
     }
 
-    @Override
     @SuppressWarnings("unchecked")
     public List<Webhook> findAll() throws MifielException {
         final HttpEntity entityResponse = apiClient.get(WEBHOOKS_PATH);
