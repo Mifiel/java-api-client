@@ -75,5 +75,5 @@ Never delete or move a pushed tag.
 ## Secrets and 2FA
 
 - No Central Portal token anywhere in GitHub: not in repository, organization, or environment secrets. The token lives only on Genaro's machine. It expires and has to be rotated.
-- The GPG signing key should live on hardware. Register that key's fingerprint with the Central Portal namespace. The private key is not stored in GitHub.
+- The GPG private key should live on hardware and is not stored in GitHub. Publish the public key to a keyserver Central accepts (`keyserver.ubuntu.com`, `keys.openpgp.org`, or `pgp.mit.edu`). Central verifies signatures from those servers: https://central.sonatype.org/publish/requirements/gpg/
 - `secrets` in this document is empty.
