@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.1](https://github.com/Mifiel/java-api-client/compare/v2.1.0...v2.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* PATCH document updates and drop listing ([#26](https://github.com/Mifiel/java-api-client/issues/26)) ([97d2bdc](https://github.com/Mifiel/java-api-client/commit/97d2bdc5f8afce4d9c89c8c9f193c9a63fbba4b8))
+* update documents with PATCH ([97d2bdc](https://github.com/Mifiel/java-api-client/commit/97d2bdc5f8afce4d9c89c8c9f193c9a63fbba4b8))
+
+
+### Documentation
+
+* correct tag signing note in RELEASING ([#36](https://github.com/Mifiel/java-api-client/issues/36)) ([915869e](https://github.com/Mifiel/java-api-client/commit/915869e9c9309513a3736a98969497e41e014e7f))
+
 ## v2.1.0 - 2026-10-11
 
 - Add account-level webhook subscriptions, including queued or instant triggering.
